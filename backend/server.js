@@ -11,7 +11,7 @@ app.use(express.json());
 
 // Temporary sensor data (demo values)
 let sensorData = {
-    soilMoisture: 65,
+    soilMoisture: 43,
     temperature: 28,
     humidity: 55,
     timestamp: new Date()
