@@ -13,3 +13,6 @@ dist/
 
 # Editor files
 .vscode/
+
+#database files 
+*.dbss
