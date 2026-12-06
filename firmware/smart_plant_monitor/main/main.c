@@ -31,7 +31,7 @@
 
 // Sensor pins
 #define SOIL_ADC_CHANNEL ADC_CHANNEL_6  // GPIO34
-#define DHT_PIN          GPIO_NUM_27
+#define DHT_PIN          GPIO_NUM_25
 
 // Initial calibration values: adjust after testing
 #define SOIL_DRY_RAW 3000
