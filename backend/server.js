@@ -9,51 +9,16 @@ const PORT = 5000;
 app.use(cors());
 app.use(express.json());
 
-// Prepared SQL statements
-const insertReading = db.prepare(`
-    INSERT INTO sensor_readings
-    (soil_moisture, temperature, humidity)
-    VALUES (?, ?, ?)
-`);
-
-const getLatest = db.prepare(`
-    SELECT
-        id,
-        soil_moisture AS soilMoisture,
-        temperature,
-        humidity,
-        recorded_at AS timestamp
-    FROM sensor_readings
-    ORDER BY id DESC
-    LIMIT 1
-`);
-
-const getHistory = db.prepare(`
-    SELECT
-        id,
-        soil_moisture AS soilMoisture,
-        temperature,
-        humidity,
-        recorded_at AS timestamp
-    FROM (
-        SELECT *
-        FROM sensor_readings
-        ORDER BY id DESC
-        LIMIT 100
-    )
-    ORDER BY id ASC
-`);
-
 // Health check
 app.get("/", (req, res) => {
     res.json({
         message: "Smart Plant Monitor API is running!",
-        database: "SQLite connected"
+        database: "PostgreSQL connected"
     });
 });
 
-// Receive readings from ESP32
-app.post("/api/readings", (req, res) => {
+// Receive readings (temporary HTTP endpoint)
+app.post("/api/readings", async (req, res) => {
     const { soilMoisture, temperature, humidity } = req.body;
 
     if (
@@ -72,34 +37,83 @@ app.post("/api/readings", (req, res) => {
         });
     }
 
-    const result = insertReading.run(
-        soilMoisture,
-        temperature,
-        humidity
-    );
+    try {
+        const result = await db.query(
+            `INSERT INTO sensor_readings
+             (device_id, soil_moisture, temperature, humidity)
+             VALUES ($1, $2, $3, $4)
+             RETURNING id`,
+            ["device01", soilMoisture, temperature, humidity]
+        );
 
-    res.status(201).json({
-        message: "Sensor data saved successfully",
-        id: result.lastInsertRowid
-    });
-});
-
-// Get latest readings
-app.get("/api/readings/latest", (req, res) => {
-    const reading = getLatest.get();
-
-    if (!reading) {
-        return res.status(404).json({
-            message: "No sensor readings available"
+        res.status(201).json({
+            message: "Sensor data saved successfully",
+            id: result.rows[0].id
+        });
+    } catch (error) {
+        console.error("Insert error:", error.message);
+        res.status(500).json({
+            error: "Failed to save sensor readings"
         });
     }
-
-    res.json(reading);
 });
 
-// Get historical readings
-app.get("/api/readings/history", (req, res) => {
-    res.json(getHistory.all());
+// Get latest reading
+app.get("/api/readings/latest", async (req, res) => {
+    try {
+        const result = await db.query(`
+            SELECT
+                id,
+                soil_moisture AS "soilMoisture",
+                temperature,
+                humidity,
+                created_at AS timestamp
+            FROM sensor_readings
+            ORDER BY id DESC
+            LIMIT 1
+        `);
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({
+                message: "No sensor readings available"
+            });
+        }
+
+        res.json(result.rows[0]);
+    } catch (error) {
+        console.error("Latest reading error:", error.message);
+        res.status(500).json({
+            error: "Failed to retrieve latest reading"
+        });
+    }
+});
+
+// Get historical readings (latest 100)
+app.get("/api/readings/history", async (req, res) => {
+    try {
+        const result = await db.query(`
+            SELECT
+                id,
+                soil_moisture AS "soilMoisture",
+                temperature,
+                humidity,
+                created_at AS timestamp
+            FROM (
+                SELECT *
+                FROM sensor_readings
+                ORDER BY id DESC
+                LIMIT 100
+            ) AS recent
+            ORDER BY id ASC
+        `);
+
+        res.json(result.rows);
+    } catch (error) {
+        console.error("History error:", error.message);
+        res.status(500).json({
+            error: "Failed to retrieve reading history"
+        });
+    }
 });
 
 // Start server

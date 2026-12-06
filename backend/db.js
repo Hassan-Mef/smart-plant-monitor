@@ -1,22 +1,22 @@
 
-const Database = require("better-sqlite3");
-const path = require("path");
+require("dotenv").config();
 
-// Create or open the database file
-const dbPath = path.join(__dirname, "database", "plant_monitor.db");
-const db = new Database(dbPath);
+const { Pool } = require("pg");
 
-// Create sensor readings table
-db.exec(`
-    CREATE TABLE IF NOT EXISTS sensor_readings (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        soil_moisture REAL NOT NULL,
-        temperature REAL NOT NULL,
-        humidity REAL NOT NULL,
-        recorded_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )
-`);
+const pool = new Pool({
+    host: process.env.DB_HOST,
+    port: process.env.DB_PORT,
+    database: process.env.DB_NAME,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+});
 
-console.log("SQLite database connected successfully!");
+pool.on("connect", () => {
+    console.log("Connected to PostgreSQL!");
+});
 
-module.exports = db;
+pool.on("error", (err) => {
+    console.error("Unexpected PostgreSQL error:", err);
+});
+
+module.exports = pool;
